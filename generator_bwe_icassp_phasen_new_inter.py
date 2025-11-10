@@ -622,5 +622,5 @@ if __name__ == "__main__":
     outputs = model(in1)
     print(outputs.shape)
 
-    macs, params = get_model_complexity_info(model, (2, 769, 100), as_strings=True,
-                                              print_per_layer_stat=True, verbose=True)
+    # macs, params = get_model_complexity_info(model, (2, 769, 100), as_strings=True,
+    #                                           print_per_layer_stat=True, verbose=True)

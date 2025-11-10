@@ -289,7 +289,7 @@ class Decoder(nn.Module):
         x_out = x.unsqueeze(1) # (B, 1, F, T)
         x_in = x_list[0].unsqueeze(1)  # (B, 1, F, T)
         x_mask_in = torch.add(x_out, x_in)
-        x_mask_in = x_mask_in.squeeze(1)
+        # x_mask_in = x_mask_in.squeeze(1)
         x_dual_mask = self.mask1(x_mask_in) * self.mask2(x_mask_in)
         out_mask = self.mask_gate(self.maskconv(x_dual_mask))  # mask
         out_full = x_out * out_mask
@@ -416,13 +416,13 @@ if __name__ == "__main__":
 #     model_test= Generator_for_ptflops(input_size=257, dec_dim=32, norm='weight_norm') #Generator(1, 16, 3, 4, 6, 161)
 
 
-    in1 = torch.randn(1, 769, 100)
+    in1 = torch.randn(8, 769, 100)
     flops, params = profile(model, inputs=[in1])
 
     # print('FLOPs = ' + str(flops/1000**3) + 'G')
     # print('Params = ' + str(params/1000**2) + 'M')
-    # outputs = model(in1)
-    # print(outputs.shape)
+    outputs = model(in1)
+    print(outputs.shape)
 
     # en_test, en_list  = model_test(in1)
     # dec_out = dec(en_test, en_list)
@@ -430,5 +430,5 @@ if __name__ == "__main__":
     # flops, params = profile(dec, inputs=[en_test, en_list])
     # print('FLOPs = ' + str(flops/1000**3) + 'G')
     # print('Params = ' + str(params/1000**2) + 'M')
-    macs, params = get_model_complexity_info(model, (769, 100), as_strings=True,
-                                              print_per_layer_stat=True, verbose=True)
+    # macs, params = get_model_complexity_info(model, (769, 100), as_strings=True,
+    #                                           print_per_layer_stat=True, verbose=True)

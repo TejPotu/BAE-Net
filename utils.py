@@ -5,6 +5,10 @@ import logging
 import torch.nn as nn
 from torch.autograd import Variable
 import numpy as np
+import math
+import torch.nn.functional as F
+import torch
+
 EPSILON = np.finfo(np.float32).eps
 
 def logger_print(log):
@@ -26,7 +30,51 @@ class ToTensor(object):
             return torch.FloatTensor(x)
         elif type == "int":
             return torch.IntTensor(x)
+        
+def flip_phase(phase: torch.Tensor,
+               lr_fs: int = 8000,
+               fs: int = 48000,
+               n_fft: int = 1536) -> torch.Tensor:
+    """
+    Create flipped phase for high-frequency bands.
+    phase: Tensor of shape (B, F, T), original STFT phase at fs sampling.
+    Returns Tensor of same shape with low-band unchanged and high-band = -mirrored low-band.
+    """
+    # number of frequency bins
+    num_bins = n_fft // 2 + 1
+    # cutoff bin corresponding to lr_fs/2
+    cutoff_bin = int((lr_fs / 2) / (fs / 2) * num_bins)
+    # split low and compute mirrored high
+    low_phase = phase[:, :cutoff_bin, :]
+    mirrored = torch.flip(low_phase, dims=[1])
+    high_len = num_bins - cutoff_bin
+    # repeat mirrored to cover high_len
+    repeats = math.ceil(high_len / cutoff_bin)
+    high_phase = mirrored.repeat(1, repeats, 1)[:, :high_len, :]
+    # apply negative sign
+    high_phase = -high_phase
+    # concatenate back
+    return torch.cat([low_phase, high_phase], dim=1)
 
+def stft(x, fft_size, hop_size, win_length, window):
+    """Perform STFT and convert to magnitude spectrogram.
+    Args:
+        x (Tensor): Input signal tensor (B, T).
+        fft_size (int): FFT size.
+        hop_size (int): Hop size.
+        win_length (int): Window length.
+        window (str): Window function type.
+    Returns:
+        Tensor: Magnitude spectrogram (B, #frames, fft_size // 2 + 1).
+    """
+    x = x.squeeze(1)  # (B, 1, T) -> (B, T)
+    x_stft = torch.stft(x, n_fft=fft_size, hop_length=hop_size,
+                        win_length=win_length, window=window, return_complex=True)
+    real = x_stft.real
+    imag = x_stft.imag
+
+    # NOTE(kan-bayashi): clamp is needed to avoid nan or inf
+    return real, imag
 
 def pad_to_longest(batch_data):
     """

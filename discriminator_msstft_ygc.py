@@ -3,10 +3,10 @@ import torch.nn as nn
 import numpy as np
 from torch.nn.utils import weight_norm
 
-from .complexnn import ComplexConv2d, ConvSTFT
+# from .complexnn import ComplexConv2d, ConvSTFT
 from ptflops import get_model_complexity_info
 from thop import profile
-from .norm_utils import NormConv1d, NormConv2d
+from norm_utils import NormConv1d, NormConv2d
 
 def WNConv1d(*args, **kwargs):
     return weight_norm(nn.Conv1d(*args, **kwargs))
@@ -247,7 +247,7 @@ class Discriminator(nn.Module):
 #         s_t = torch.abs(f).unsqueeze(1).permute(0,1,3,2)
 #         f1 = torch.stft(x.squeeze(1), n_fft=1024, hop_length=320, win_length=1024, window=torch.hann_window(window_length=1024).cuda(), return_complex=True)
 #         s_t1 = torch.abs(f1).unsqueeze(1).permute(0,1,3,2)
-        f2 = torch.stft(x.squeeze(1), n_fft=1536, hop_length=480, win_length=1536, window=torch.hann_window(window_length=1536).cuda(), return_complex=True)
+        f2 = torch.stft(x.squeeze(1), n_fft=1536, hop_length=480, win_length=1536, window=torch.hann_window(window_length=1536), return_complex=True)
 #        f2 = torch.stft(x.squeeze(1), n_fft=1024, hop_length=160, win_length=1024, window=torch.hann_window(window_length=1024), return_complex=True)
         s_t2 = torch.abs(f2).unsqueeze(1).permute(0,1,3,2)
         results = []
@@ -340,15 +340,19 @@ if __name__ == '__main__':
     '''
 
     x = torch.randn(3, 1, 7680)
+    x_1 = torch.randn(3, 1, 7680)
 #    x_1 = x.squeeze(1)
 #    print(str(x_1.shape))
     x1 = torch.randn(3, 3, 44, 256)
     out = model(x)
-#    print(out)
+    out_1 = model(x_1)
+    from stft_loss_48k import feature_matching_loss
+    loss = feature_matching_loss(out, out_1)
+    print(loss)
     flops, params = profile(model, inputs=[x,])
-    print('FLOPs = ' + str(flops/1000**3) + 'G')
-    print('Params = ' + str(params/1000**2) + 'M')
+    # print('FLOPs = ' + str(flops/1000**3) + 'G')
+    # print('Params = ' + str(params/1000**2) + 'M')
 
-    macs, params = get_model_complexity_info(model, (1, 7680), as_strings=True,
-                                              print_per_layer_stat=True, verbose=True)
+    # macs, params = get_model_complexity_info(model, (1, 7680), as_strings=True,
+    #                                           print_per_layer_stat=True, verbose=True)
 

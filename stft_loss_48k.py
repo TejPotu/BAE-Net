@@ -9,13 +9,54 @@ import torch
 import torch.nn.functional as F
 from torchaudio.transforms import MelSpectrogram
 import librosa
+import torch.nn as nn
 
 import pdb
 
 device = torch.device('cuda:0')
 
+class WaveformLoss(nn.Module):
+    """Simple L1 waveform loss."""
+    def __init__(self):
+        super().__init__()
+    def forward(self, pred: torch.Tensor, target: torch.Tensor) -> torch.Tensor:
+        return F.l1_loss(pred, target)
+    
+
+
+def discriminator_loss(real_pred: torch.Tensor, fake_pred: torch.Tensor) -> torch.Tensor:
+    """
+    RaLSGAN-style least-squares loss for the discriminator:
+      L_D = E[(D(real)-1)^2] + E[(D(fake)+1)^2]
+    """
+    loss_real = torch.mean((real_pred - 1)**2)
+    loss_fake = torch.mean((fake_pred + 1)**2)
+    return 0.5 * (loss_real + loss_fake)
+
+def generator_loss(real_pred: torch.Tensor, fake_pred: torch.Tensor) -> torch.Tensor:
+    """
+    RaLSGAN-style least-squares loss for the generator:
+      L_G = E[(D(fake)-1)^2] + E[(D(real)+1)^2]
+    """
+    loss_fake = torch.mean((fake_pred - 1)**2)
+    loss_real = torch.mean((real_pred + 1)**2)
+    return 0.5 * (loss_fake + loss_real)
+
+
+def feature_matching_loss(real_feats: list, fake_feats: list) -> torch.Tensor:
+    """
+    Feature matching loss: L1 between discriminator feature maps.
+    """
+    fm_loss = 0.0
+    for real, fake in zip(real_feats, fake_feats):
+        for i in range(len(real)):
+            fm_loss += F.l1_loss(real[i], fake[i])
+    return fm_loss
+
 def SNR(pred, target):
     return (20 * torch.log10(torch.norm(target, dim=-1).clamp(min=1e-8) / torch.norm(pred - target, dim=-1).clamp(min=1e-8))).mean()
+
+
 
 
 def aymmetric_mse(pred, target):
